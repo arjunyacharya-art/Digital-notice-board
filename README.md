@@ -13,7 +13,7 @@ Replace traditional paper-based college notice boards with a centralized, real-t
 ## Key Features
 
 - **Home Page**: Project title, welcome overview, live updating date & time clock, live board summary counters, Urgent/Important notices highlight, Latest College Announcements, and 7 category channels.
-- **User Authentication**: Continue with Google, Registration (`Full Name`, `Email`, `Password`, `Confirm Password`), Login, Logout, input validation, persistent sessions (JWT), and bcrypt-hashed passwords. New accounts always start with `role: "user"`.
+- **User Authentication**: Registration (`Full Name`, `Email`, `Password`, `Confirm Password`), Login, Logout, input validation, persistent sessions (JWT), and bcrypt-hashed passwords. New accounts always start with `role: "user"`.
 - **User Dashboard** (`/student` / `/dashboard`): Read-only access to published active notices, latest announcements, urgent highlights, category browsing, keyword search (title & description), category/priority/date filters, publication date sorting (Latest / Oldest), PDF downloads, and image previews.
 - **Admin Dashboard** (`/admin`): Role-protected (`role: "admin"` in the database) console to view Total Notices, Active Notices, Expired Notices, Urgent Notices, and Total Registered Users; add, edit, and delete notices; upload PDFs & images (stored in `server/uploads/`); manage attachments; toggle Active/Expired status; and review Contact feedback.
 - **Notice Categories**:
@@ -50,7 +50,7 @@ depends only on environment variables: `TURSO_DATABASE_URL` switches to Turso an
 | `vercel.json` | Vercel build settings and URL rewrites |
 | `server/db.js` | Database connection (libSQL: local file or Turso) and tables |
 | `server/auth.js` | JWT login tokens and admin checks |
-| `server/firebaseAuth.js` | Google sign-in check and password reset emails via Firebase Auth |
+| `server/firebaseAuth.js` | Password reset emails via Firebase Auth (the only Firebase use) |
 | `server/routes/` | `auth.js`, `notices.js`, `feedback.js`, `uploads.js` |
 | `server/scripts/` | `make-admin.js`, `reset-password.js` |
 | `src/api/client.js` | Frontend API client (token storage, uploads, auto-refresh) |
@@ -100,7 +100,6 @@ Stores Contact Page submissions (`name`, `email`, `department`, `subject`, `mess
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/register` | Public | Create a user account, returns a token |
 | `POST` | `/api/auth/login` | Public | Log in (`expectedRole: "admin"` for admin login) |
-| `POST` | `/api/auth/google` | Public | Log in with a Firebase Google ID token |
 | `POST` | `/api/auth/forgot-password` | Public | Send a reset email via Firebase |
 | `GET` | `/api/auth/me` | Logged in | Current user's profile |
 | `GET` | `/api/notices` | Public | Active notices (`?all=1` for admins: all notices) |
@@ -151,21 +150,8 @@ Requires **Node.js 22.9 or newer**. No database setup is needed locally.
    (Add `--revoke` at the end to turn an admin back into a normal user.)
 3. Sign in on the **Admin Login** tab (`/login` or `/admin-login`) to access `/admin`.
 
-### Sign in with Google (Firebase)
-The login page has a **Continue with Google** button (on both User and Admin login).
-
-**Setup:** in the Firebase Console, enable **Authentication → Sign-in method → Google**, and put the
-Web app config in `.env` (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
-`VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`; see `.env.example`). Restart `npm run dev`.
-When you deploy to a real domain, add it under **Authentication → Settings → Authorized domains**.
-
-**How it works:** the browser signs in with Google through Firebase and sends the Firebase ID token
-to `POST /api/auth/google`. The server confirms the token with Firebase, then logs in the account with
-the same email, or creates a new **user** account for it. Roles still come from SQLite, so a Google
-login only reaches `/admin` if that email was promoted with `npm run make-admin`.
-
 ### Forgotten passwords (Firebase email)
-Firebase is used only for Google sign-in and password reset emails; all other data stays in SQLite.
+Firebase is used only to send password reset emails; all other data stays in SQLite.
 
 **Setup:** in the [Firebase Console](https://console.firebase.google.com/), enable
 **Authentication → Sign-in method → Email/Password**. The server uses the same
@@ -213,13 +199,11 @@ free tier) and attachments in **Vercel Blob** (free tier). Everything else is th
    | `TURSO_DATABASE_URL` | from step 1 |
    | `TURSO_AUTH_TOKEN` | from step 1 |
    | `JWT_SECRET` | a long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-   | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | same as your local `.env` |
+   | `VITE_FIREBASE_API_KEY` | Firebase Web API key (for password reset emails), same as your local `.env` |
 4. **Create the Blob store**: Project → **Storage** → **Create Database** → **Blob** → connect it to
    the project. This adds `BLOB_READ_WRITE_TOKEN` automatically. **Redeploy** afterwards
    (Deployments → ⋯ → Redeploy) so the new variable is picked up.
-5. **Allow Google sign-in on the new domain**: Firebase Console → Authentication → Settings →
-   Authorized domains → add `your-project.vercel.app`.
-6. **Make yourself admin on the live site**: register on the deployed site, then run locally with
+5. **Make yourself admin on the live site**: register on the deployed site, then run locally with
    the Turso values in your `.env`:
    ```bash
    npm run make-admin -- you@college.edu

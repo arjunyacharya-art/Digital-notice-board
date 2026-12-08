@@ -1,6 +1,4 @@
-// Firebase Authentication is used for two things only:
-//  1. "Continue with Google": checking the Firebase ID token the browser got from Google.
-//  2. "Forgot password" emails (below).
+// Firebase Authentication is used only for "Forgot password" emails.
 //
 // Users and passwords live in SQLite. For a reset, we keep a "shadow" Firebase Auth
 // account per email (created on demand with a random password) so Firebase can send
@@ -72,22 +70,4 @@ export async function checkFirebaseResetPassword(email, password) {
     console.error('Could not rotate Firebase password after reset:', err.message);
   }
   return true;
-}
-
-/**
- * Checks a Firebase ID token from "Continue with Google" and returns the verified
- * Google account ({ email, name }), or throws. Firebase only accepts tokens issued
- * for this project's API key, so tokens from other projects are rejected.
- */
-export async function verifyGoogleIdToken(idToken) {
-  const data = await call('lookup', { idToken });
-  const account = data?.users?.[0];
-  const viaGoogle = account?.providerUserInfo?.some((p) => p.providerId === 'google.com');
-  if (!account?.email || !account.emailVerified || !viaGoogle) {
-    throw new FirebaseError('NOT_A_VERIFIED_GOOGLE_ACCOUNT');
-  }
-  return {
-    email: account.email.toLowerCase(),
-    name: account.displayName || account.providerUserInfo.find((p) => p.displayName)?.displayName || '',
-  };
 }

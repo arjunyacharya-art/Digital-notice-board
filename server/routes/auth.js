@@ -9,7 +9,6 @@ import {
   checkFirebaseResetPassword,
   isFirebaseConfigured,
   sendFirebaseResetEmail,
-  verifyGoogleIdToken,
 } from '../firebaseAuth.js';
 
 // Firebase reset links expire after 1 hour; allow a little slack.
@@ -78,50 +77,6 @@ router.post('/auth/login', async (req, res) => {
   if (!ok) {
     throw new HttpError(401, 'Invalid email or password. Please check your credentials and try again.');
   }
-  if (expectedRole === 'admin' && row.role !== 'admin') {
-    throw new HttpError(
-      403,
-      'Access denied: This account does not have Administrator privileges. Please use User Login.'
-    );
-  }
-
-  const user = toUser(row);
-  res.json({ token: signToken(user), user });
-});
-
-// "Continue with Google": the browser signs in with Google through Firebase and sends
-// us the Firebase ID token. Existing accounts are matched by email; new ones become users.
-router.post('/auth/google', async (req, res) => {
-  const idToken = typeof req.body?.idToken === 'string' ? req.body.idToken : '';
-  const expectedRole = req.body?.expectedRole;
-  if (!idToken) throw new HttpError(400, 'Missing Google sign-in token.');
-  if (!isFirebaseConfigured) {
-    throw new HttpError(503, 'Google sign-in is not set up on the server. Add FIREBASE_API_KEY to .env.');
-  }
-
-  let google;
-  try {
-    google = await verifyGoogleIdToken(idToken);
-  } catch (err) {
-    console.error('Google sign-in check failed:', err.message);
-    throw new HttpError(401, 'Google sign-in could not be verified. Please try again.');
-  }
-
-  let row = await findByEmail(google.email);
-  if (!row) {
-    if (expectedRole === 'admin') {
-      throw new HttpError(
-        403,
-        'Access denied: No administrator account uses this Google email. Please use User Login.'
-      );
-    }
-    // Google-only account: it gets a random password nobody knows (Forgot Password can set one).
-    const unusablePassword = await bcrypt.hash(randomUUID() + randomUUID(), 10);
-    const fullName = google.name || google.email.split('@')[0];
-    await insertUser(randomUUID(), fullName.slice(0, 120), google.email, unusablePassword, DEFAULT_DEPARTMENT);
-    row = await findByEmail(google.email);
-  }
-
   if (expectedRole === 'admin' && row.role !== 'admin') {
     throw new HttpError(
       403,
