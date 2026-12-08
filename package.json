@@ -12,7 +12,8 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "preview": "npm run build && npm start",
     "make-admin": "node --env-file-if-exists=.env server/scripts/make-admin.js",
-    "reset-password": "node --env-file-if-exists=.env server/scripts/reset-password.js"
+    "reset-password": "node --env-file-if-exists=.env server/scripts/reset-password.js",
+    "seed-notices": "node --env-file-if-exists=.env server/scripts/seed-notices.js"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",

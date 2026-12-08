@@ -52,7 +52,7 @@ depends only on environment variables: `TURSO_DATABASE_URL` switches to Turso an
 | `server/auth.js` | JWT login tokens and admin checks |
 | `server/firebaseAuth.js` | Password reset emails via Firebase Auth (the only Firebase use) |
 | `server/routes/` | `auth.js`, `notices.js`, `feedback.js`, `uploads.js` |
-| `server/scripts/` | `make-admin.js`, `reset-password.js` |
+| `server/scripts/` | `make-admin.js`, `reset-password.js`, `seed-notices.js` |
 | `src/api/client.js` | Frontend API client (token storage, uploads, auto-refresh) |
 | `src/services/` | Auth, notice, and feedback functions used by the pages |
 
@@ -149,6 +149,13 @@ Requires **Node.js 22.9 or newer**. No database setup is needed locally.
    ```
    (Add `--revoke` at the end to turn an admin back into a normal user.)
 3. Sign in on the **Admin Login** tab (`/login` or `/admin-login`) to access `/admin`.
+
+### Sample notices
+To fill an empty board with the 5 sample notices as real, editable notices:
+```bash
+npm run seed-notices
+```
+Notices with the same title are skipped, so it is safe to run more than once.
 
 ### Forgotten passwords (Firebase email)
 Firebase is used only to send password reset emails; all other data stays in SQLite.
