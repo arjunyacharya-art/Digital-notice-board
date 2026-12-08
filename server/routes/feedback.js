@@ -1,19 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { HttpError, requireAdmin } from '../auth.js';
-import { db, toFeedback } from '../db.js';
+import { all, run, toFeedback } from '../db.js';
 import { EMAIL_RE, str } from '../validate.js';
 
 const router = Router();
 
-const insertFeedback = db.prepare(`
-  INSERT INTO feedback (id, name, email, department, subject, message, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
-`);
-const listFeedback = db.prepare('SELECT * FROM feedback ORDER BY created_at DESC');
-const deleteFeedback = db.prepare('DELETE FROM feedback WHERE id = ?');
-
-router.post('/feedback', (req, res) => {
+router.post('/feedback', async (req, res) => {
   const name = str(req.body?.name, 120);
   const email = str(req.body?.email, 254);
   const department = str(req.body?.department, 120) || 'General';
@@ -26,16 +19,21 @@ router.post('/feedback', (req, res) => {
   if (message.length < 5) throw new HttpError(400, 'Message must be at least 5 characters.');
 
   const id = randomUUID();
-  insertFeedback.run(id, name, email, department, subject, message, new Date().toISOString());
+  await run(
+    `INSERT INTO feedback (id, name, email, department, subject, message, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [id, name, email, department, subject, message, new Date().toISOString()]
+  );
   res.status(201).json({ id });
 });
 
-router.get('/feedback', requireAdmin, (_req, res) => {
-  res.json({ feedback: listFeedback.all().map(toFeedback) });
+router.get('/feedback', requireAdmin, async (_req, res) => {
+  const rows = await all('SELECT * FROM feedback ORDER BY created_at DESC');
+  res.json({ feedback: rows.map(toFeedback) });
 });
 
-router.delete('/feedback/:id', requireAdmin, (req, res) => {
-  deleteFeedback.run(req.params.id);
+router.delete('/feedback/:id', requireAdmin, async (req, res) => {
+  await run('DELETE FROM feedback WHERE id = ?', [req.params.id]);
   res.status(204).end();
 });
 

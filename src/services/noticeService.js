@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload, emitDataChange, subscribe } from '../api/client';
+import { apiRequest, apiUpload, apiUrl, emitDataChange, getToken, subscribe } from '../api/client';
 import { isNoticeExpired, parseDateValue } from '../utils/dateUtils';
 
 function sortNoticesDescending(items) {
@@ -82,7 +82,7 @@ export async function toggleNoticeStatus(noticeId, currentStatus) {
 
 /** Deletes an uploaded file that no saved notice uses (e.g. an upload discarded in the form). */
 export async function deleteNoticeAttachmentByURL(fileUrl) {
-  if (!fileUrl || !fileUrl.startsWith('/uploads/')) return;
+  if (!fileUrl) return;
   try {
     await apiRequest(`/api/uploads?url=${encodeURIComponent(fileUrl)}`, { method: 'DELETE' });
   } catch {
@@ -97,16 +97,58 @@ export async function deleteNotice(notice) {
   emitDataChange('notices');
 }
 
+const CONTENT_TYPES = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+let uploadConfigPromise = null;
+function getUploadConfig() {
+  if (!uploadConfigPromise) {
+    uploadConfigPromise = apiRequest('/api/uploads/config').catch((err) => {
+      uploadConfigPromise = null;
+      throw err;
+    });
+  }
+  return uploadConfigPromise;
+}
+
 export async function uploadNoticeAttachment(file, onProgress) {
-  const allowedExtensions = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'doc', 'docx'];
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
-  if (!allowedExtensions.includes(ext)) {
+  const contentType = CONTENT_TYPES[ext];
+  if (!contentType) {
     throw new Error('Unsupported file type. Upload PDF, PNG, JPG, WEBP, GIF, DOC, or DOCX.');
   }
   if (file.size > 10 * 1024 * 1024) {
     throw new Error('File size exceeds the 10 MB limit.');
   }
 
+  const { storage } = await getUploadConfig();
+
+  if (storage === 'blob') {
+    // Deployed on Vercel: the browser uploads straight to Vercel Blob after the server approves it.
+    const { upload } = await import('@vercel/blob/client');
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    try {
+      const blob = await upload(`notices/${safeName}`, file, {
+        access: 'public',
+        contentType,
+        handleUploadUrl: apiUrl('/api/uploads/blob'),
+        headers: { Authorization: `Bearer ${getToken()}` },
+        onUploadProgress: ({ percentage }) => onProgress?.(Math.round(percentage)),
+      });
+      return { url: blob.url, name: file.name, type: contentType };
+    } catch (err) {
+      throw new Error(err?.message || 'Failed to upload the attachment.');
+    }
+  }
+
   const result = await apiUpload('/api/uploads', file, onProgress);
-  return { url: result.url, name: result.name, type: result.type || file.type || '' };
+  return { url: result.url, name: result.name, type: result.type || contentType };
 }

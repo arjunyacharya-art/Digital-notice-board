@@ -1,19 +1,19 @@
 // Usage: npm run make-admin -- someone@college.edu [--revoke]
-import { db } from '../db.js';
+// Uses the same database as the server: Turso if TURSO_DATABASE_URL is set in .env.
+import { ready, run } from '../db.js';
 
 const email = (process.argv[2] || '').trim().toLowerCase();
 const revoke = process.argv.includes('--revoke');
 
-if (!email) {
+if (!email || email.startsWith('--')) {
   console.error('Usage: npm run make-admin -- <email> [--revoke]');
   process.exit(1);
 }
 
-const result = db
-  .prepare('UPDATE users SET role = ? WHERE email = ?')
-  .run(revoke ? 'user' : 'admin', email);
+await ready();
+const changed = await run('UPDATE users SET role = ? WHERE email = ?', [revoke ? 'user' : 'admin', email]);
 
-if (result.changes === 0) {
+if (changed === 0) {
   console.error(`No account found for ${email}. Register it on the website first.`);
   process.exit(1);
 }

@@ -31,17 +31,24 @@ Replace traditional paper-based college notice boards with a centralized, real-t
 ## Architecture
 
 ```
-React (Vite, port 5173) ──/api, /uploads──▶ Express (server/, port 4000) ──▶ SQLite (server/data/notice-board.db)
-                                                                     └──▶ Uploaded files (server/uploads/)
+Local:   React (Vite :5173) ──/api──▶ Express (server/, :4000) ──▶ SQLite file (server/data/notice-board.db)
+                                                              └──▶ Uploads on disk (server/uploads/)
+
+Vercel:  React (static, dist/) ──/api──▶ Express as a serverless function (api/index.js) ──▶ Turso (hosted SQLite)
+                     └────────── attachments uploaded directly ──────────▶ Vercel Blob
 ```
 
-In development, Vite forwards `/api` and `/uploads` to the Express server. In production, Express serves
-the built React app from `dist/` as well, so the whole system runs as one Node process.
+The same Express app (`server/app.js`) runs in both places. Which database and file storage it uses
+depends only on environment variables: `TURSO_DATABASE_URL` switches to Turso and
+`BLOB_READ_WRITE_TOKEN` switches to Vercel Blob. Without them, everything is stored locally.
 
 | Folder / file | Purpose |
 | :--- | :--- |
-| `server/index.js` | Express app: API routes, uploaded files, built frontend |
-| `server/db.js` | SQLite tables (`users`, `notices`, `feedback`) |
+| `server/app.js` | Express app: API routes and error handling |
+| `server/index.js` | Local server (`npm run dev` / `npm start`), also serves the built frontend |
+| `api/index.js` | Vercel serverless function wrapping `server/app.js` |
+| `vercel.json` | Vercel build settings and URL rewrites |
+| `server/db.js` | Database connection (libSQL: local file or Turso) and tables |
 | `server/auth.js` | JWT login tokens and admin checks |
 | `server/firebaseAuth.js` | Google sign-in check and password reset emails via Firebase Auth |
 | `server/routes/` | `auth.js`, `notices.js`, `feedback.js`, `uploads.js` |
@@ -113,7 +120,7 @@ is unreachable or has no active notices yet, public pages show clearly labeled p
 
 ## Local Installation & Running
 
-Requires **Node.js 22.13 or newer** (SQLite is built into Node).
+Requires **Node.js 22.9 or newer**. No database setup is needed locally.
 
 1. **Install dependencies**:
    ```bash
@@ -179,5 +186,44 @@ npm run reset-password -- student@college.edu NewPassword123
 ```
 
 ### Backups
-All data lives in `server/data/` (database and login secret) and `server/uploads/` (attachments).
-Copy both folders to back up or move the notice board. They are excluded from Git.
+Locally, all data lives in `server/data/` (database and login secret) and `server/uploads/`
+(attachments); copy both folders to back up. They are excluded from Git. On Vercel, the data is in
+your Turso database (`turso db shell notice-board .dump > backup.sql`) and your Vercel Blob store.
+
+---
+
+## Deploy to Vercel
+
+Vercel's servers do not keep files, so the hosted site stores data in **Turso** (hosted SQLite,
+free tier) and attachments in **Vercel Blob** (free tier). Everything else is the same code.
+
+1. **Create the Turso database** (https://turso.tech, sign up free), then in a terminal:
+   ```bash
+   curl -sSfL https://get.tur.so/install.sh | bash   # install the Turso CLI
+   turso auth login
+   turso db create notice-board
+   turso db show notice-board --url                  # -> TURSO_DATABASE_URL (libsql://...)
+   turso db tokens create notice-board               # -> TURSO_AUTH_TOKEN
+   ```
+2. **Import the project in Vercel**: https://vercel.com/new → pick this GitHub repository. Vercel
+   reads `vercel.json`, so the build settings need no changes.
+3. **Add Environment Variables** (Project → Settings → Environment Variables), then deploy:
+   | Name | Value |
+   | :--- | :--- |
+   | `TURSO_DATABASE_URL` | from step 1 |
+   | `TURSO_AUTH_TOKEN` | from step 1 |
+   | `JWT_SECRET` | a long random string: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+   | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | same as your local `.env` |
+4. **Create the Blob store**: Project → **Storage** → **Create Database** → **Blob** → connect it to
+   the project. This adds `BLOB_READ_WRITE_TOKEN` automatically. **Redeploy** afterwards
+   (Deployments → ⋯ → Redeploy) so the new variable is picked up.
+5. **Allow Google sign-in on the new domain**: Firebase Console → Authentication → Settings →
+   Authorized domains → add `your-project.vercel.app`.
+6. **Make yourself admin on the live site**: register on the deployed site, then run locally with
+   the Turso values in your `.env`:
+   ```bash
+   npm run make-admin -- you@college.edu
+   ```
+   (`npm run make-admin` and `npm run reset-password` use Turso whenever `TURSO_DATABASE_URL` is set.)
+
+Every push to `main` on GitHub redeploys the site automatically.

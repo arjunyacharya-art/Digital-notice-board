@@ -1,27 +1,23 @@
-import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
-import path from 'node:path';
-import { DATA_DIR } from './config.js';
+import { createClient } from '@libsql/client';
+import { DATA_DIR, DATABASE_AUTH_TOKEN, DATABASE_URL } from './config.js';
 
-mkdirSync(DATA_DIR, { recursive: true });
+if (DATABASE_URL.startsWith('file:')) mkdirSync(DATA_DIR, { recursive: true });
 
-export const db = new DatabaseSync(path.join(DATA_DIR, 'notice-board.db'));
+export const db = createClient({ url: DATABASE_URL, authToken: DATABASE_AUTH_TOKEN });
 
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
-
-  CREATE TABLE IF NOT EXISTS users (
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
     id            TEXT PRIMARY KEY,
     full_name     TEXT NOT NULL,
     email         TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
     role          TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
     department    TEXT NOT NULL,
-    created_at    TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS notices (
+    created_at    TEXT NOT NULL,
+    reset_requested_at TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS notices (
     id              TEXT PRIMARY KEY,
     title           TEXT NOT NULL,
     description     TEXT NOT NULL,
@@ -37,10 +33,9 @@ db.exec(`
     created_by_uid  TEXT NOT NULL DEFAULT '',
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_notices_status ON notices (status);
-
-  CREATE TABLE IF NOT EXISTS feedback (
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_notices_status ON notices (status)',
+  `CREATE TABLE IF NOT EXISTS feedback (
     id         TEXT PRIMARY KEY,
     name       TEXT NOT NULL,
     email      TEXT NOT NULL,
@@ -48,13 +43,41 @@ db.exec(`
     subject    TEXT NOT NULL,
     message    TEXT NOT NULL,
     created_at TEXT NOT NULL
-  );
-`);
+  )`,
+];
 
-// Added after the first release: when the user last asked for a password reset email.
-const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
-if (!userColumns.includes('reset_requested_at')) {
-  db.exec('ALTER TABLE users ADD COLUMN reset_requested_at TEXT');
+async function migrate() {
+  await db.batch(SCHEMA, 'write');
+  // Databases created before password-reset emails existed lack this column.
+  const { rows } = await db.execute('PRAGMA table_info(users)');
+  if (!rows.some((c) => c.name === 'reset_requested_at')) {
+    await db.execute('ALTER TABLE users ADD COLUMN reset_requested_at TEXT');
+  }
+}
+
+let readyPromise = null;
+/** Creates the tables on first use. Safe to call many times. */
+export function ready() {
+  if (!readyPromise) {
+    readyPromise = migrate().catch((err) => {
+      readyPromise = null;
+      throw err;
+    });
+  }
+  return readyPromise;
+}
+
+export async function all(sql, args = []) {
+  return (await db.execute({ sql, args })).rows;
+}
+
+export async function get(sql, args = []) {
+  return (await all(sql, args))[0] || null;
+}
+
+/** Runs a write and returns the number of changed rows. */
+export async function run(sql, args = []) {
+  return (await db.execute({ sql, args })).rowsAffected;
 }
 
 export function toUser(row) {
