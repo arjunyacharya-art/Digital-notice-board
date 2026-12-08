@@ -1,11 +1,9 @@
 import { AlertTriangle } from 'lucide-react';
 
 const REASON_MESSAGES = {
-  empty: 'Firestore returned no active notices.',
-  'permission-denied':
-    'Firestore denied the notice read. Publish the project Firestore rules to allow public reads of Active notices.',
-  unavailable: 'Firestore is currently unreachable.',
-  'not-configured': 'Firebase is not configured for this app.',
+  empty: 'There are no active notices yet.',
+  'permission-denied': 'The server refused the request for notices.',
+  unavailable: 'The notice board server is unreachable. Make sure it is running.',
 };
 
 export default function DemoNoticesBanner({ reason, error }) {
@@ -17,7 +15,7 @@ export default function DemoNoticesBanner({ reason, error }) {
       <div className="flex items-start gap-3">
         <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
         <div className="space-y-1">
-          <p className="font-bold">Preview notices shown — these are not saved to Firestore.</p>
+          <p className="font-bold">Preview notices shown — these are not saved on the server.</p>
           <p className="text-sm text-amber-900/90 dark:text-amber-200/90">
             {REASON_MESSAGES[reason] || 'Live notices could not be loaded.'}
           </p>

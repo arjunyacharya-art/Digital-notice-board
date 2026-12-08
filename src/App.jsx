@@ -2,7 +2,6 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { AuthProvider } from './context/AuthContext';
 import { NoticeProvider } from './context/NoticeContext';
 import { ThemeProvider } from './context/ThemeContext';
-import FirebaseBanner from './components/common/FirebaseBanner';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Footer from './components/layout/Footer';
 import Navbar from './components/layout/Navbar';
@@ -17,7 +16,6 @@ import StudentDashboard from './pages/StudentDashboard';
 function PublicShell() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
-      <FirebaseBanner />
       <Navbar />
       <main className="flex-1">
         <Outlet />
@@ -49,7 +47,6 @@ export default function App() {
                 path="/student"
                 element={
                   <ProtectedRoute allowedRoles={['user', 'student', 'admin']}>
-                    <FirebaseBanner />
                     <StudentDashboard />
                   </ProtectedRoute>
                 }
@@ -58,7 +55,6 @@ export default function App() {
                 path="/dashboard"
                 element={
                   <ProtectedRoute allowedRoles={['user', 'student', 'admin']}>
-                    <FirebaseBanner />
                     <StudentDashboard />
                   </ProtectedRoute>
                 }
@@ -69,7 +65,6 @@ export default function App() {
                 path="/admin"
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
-                    <FirebaseBanner />
                     <AdminDashboard />
                   </ProtectedRoute>
                 }

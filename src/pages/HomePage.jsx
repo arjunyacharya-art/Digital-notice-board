@@ -15,7 +15,6 @@ import {
 import { COLLEGE_INFO, CATEGORY_META, NOTICE_CATEGORIES } from '../constants/notices';
 import { useAuth } from '../context/AuthContext';
 import { useNotices } from '../context/NoticeContext';
-import { isFirebaseConfigured } from '../firebase/config';
 import LiveClock from '../components/common/LiveClock';
 import { NoticeSkeletonGrid } from '../components/common/LoadingSpinner';
 import NoticeCard from '../components/notices/NoticeCard';
@@ -137,11 +136,7 @@ export default function HomePage() {
                         isDemoData ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'
                       }`}
                     />
-                    {isDemoData
-                      ? 'Preview Data'
-                      : isFirebaseConfigured
-                        ? 'Live Sync'
-                        : 'Setup Needed'}
+                    {isDemoData ? 'Preview Data' : 'Live Sync'}
                   </span>
                 </div>
 
@@ -183,7 +178,7 @@ export default function HomePage() {
                 <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 p-4 space-y-2 text-xs text-slate-600 dark:text-slate-300">
                   <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
                     <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    Real-time Firestore updates & automatic expiry
+                    Auto-refreshing updates & automatic expiry
                   </div>
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-brand-500" />
@@ -258,14 +253,10 @@ export default function HomePage() {
           <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
             <Megaphone className="h-10 w-10 text-slate-400 mx-auto" />
             <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-              {isFirebaseConfigured
-                ? 'No active announcements right now'
-                : 'Connect Firebase to load live college notices'}
+              No active announcements right now
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              {isFirebaseConfigured
-                ? 'Administrators can publish new notices from the Admin Dashboard and they will appear here in real time.'
-                : 'Configure your .env file with your Firebase project credentials, then publish notices from the Admin Dashboard.'}
+              Administrators can publish new notices from the Admin Dashboard and they will appear here automatically.
             </p>
             <div className="pt-2">
               <Link

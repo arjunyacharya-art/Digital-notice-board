@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getEffectiveNoticeStatus, subscribeToNotices } from '../services/noticeService';
 import { isNoticeExpired, isNoticeScheduledFuture, isRecentNotice } from '../utils/dateUtils';
 import { useAuth } from './AuthContext';
-import { firebaseInitError, isFirebaseConfigured } from '../firebase/config';
 import { DEMO_NOTICES } from '../data/demoNotices';
 
 const NoticeContext = createContext(null);
@@ -15,7 +14,7 @@ export function NoticeProvider({ children }) {
   const [isDemoData, setIsDemoData] = useState(false);
   const [fallbackReason, setFallbackReason] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(firebaseInitError || '');
+  const [error, setError] = useState('');
   const [seenIds, setSeenIds] = useState(() => {
     try {
       const raw = localStorage.getItem(SEEN_STORAGE_KEY);
@@ -27,15 +26,6 @@ export function NoticeProvider({ children }) {
 
   useEffect(() => {
     if (authLoading) return undefined;
-
-    if (!isFirebaseConfigured || firebaseInitError) {
-      const showPreview = !isAdmin;
-      setNotices(showPreview ? DEMO_NOTICES : []);
-      setIsDemoData(showPreview);
-      setFallbackReason(showPreview ? 'not-configured' : '');
-      setLoading(false);
-      return undefined;
-    }
 
     setLoading(true);
     setError('');
@@ -51,12 +41,12 @@ export function NoticeProvider({ children }) {
         setLoading(false);
       },
       onError: (err) => {
-        setError(err?.message || 'Failed to subscribe to notices from Firestore.');
+        setError(err?.message || 'Failed to load notices from the server.');
         const showPreview = !isAdmin;
         setNotices(showPreview ? DEMO_NOTICES : []);
         setIsDemoData(showPreview);
         setFallbackReason(
-          showPreview ? (err?.code || '').split('/').pop() || 'error' : ''
+          showPreview ? err?.code || 'error' : ''
         );
         setLoading(false);
       },

@@ -1,5 +1,5 @@
 /**
- * Safely convert a Firestore Timestamp, Date object, or YYYY-MM-DD string into a Date.
+ * Safely convert a timestamp, Date object, or YYYY-MM-DD string into a Date.
  */
 export function parseDateValue(value) {
   if (!value) return null;

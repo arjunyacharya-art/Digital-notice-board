@@ -31,3 +31,7 @@ Thumbs.db
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# Local backend data (SQLite database, login secret, uploaded files)
+server/data/
+server/uploads/

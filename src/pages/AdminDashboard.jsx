@@ -137,10 +137,10 @@ export default function AdminDashboard() {
   const handleSaveNotice = async (formData) => {
     if (editingNotice) {
       await updateNotice(editingNotice.id, formData);
-      showToast('Notice updated successfully in Firestore.');
+      showToast('Notice updated successfully.');
     } else {
       await createNotice(formData, userProfile);
-      showToast('New notice published to Firestore.');
+      showToast('New notice published.');
     }
   };
 
@@ -161,7 +161,7 @@ export default function AdminDashboard() {
     try {
       await deleteNotice(confirmDeleteNotice);
       setConfirmDeleteNotice(null);
-      showToast('Notice permanently deleted from Firestore.');
+      showToast('Notice permanently deleted.');
     } catch (err) {
       setConfirmDeleteNotice(null);
       showError(err?.message || 'Failed to delete notice.');
@@ -564,7 +564,7 @@ export default function AdminDashboard() {
                 Registered Users ({usersList.length})
               </h3>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                Admin roles are assigned manually in Firebase Console
+                Admin roles are assigned on the server with npm run make-admin
               </span>
             </div>
 
@@ -572,7 +572,7 @@ export default function AdminDashboard() {
               <LoadingSpinner label="Loading registered users..." />
             ) : usersList.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center text-sm text-slate-500">
-                No registered user profiles found in Firestore yet.
+                No registered users yet.
               </div>
             ) : (
               <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
@@ -700,8 +700,8 @@ export default function AdminDashboard() {
               </h3>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              This action permanently deletes <strong>{confirmDeleteNotice.title}</strong> from
-              Firestore and cannot be undone.
+              This action permanently deletes <strong>{confirmDeleteNotice.title}</strong>
+              and cannot be undone.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button

@@ -1,23 +1,17 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth, firebaseInitError, isFirebaseConfigured } from '../firebase/config';
-import { fetchUserProfile, logoutUser } from '../services/authService';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { onDataChange } from '../api/client';
+import { fetchCurrentUser, logoutUser } from '../services/authService';
 
 const AuthContext = createContext(null);
 
-function normalizeProfile(profile, firebaseUser) {
-  const fullName =
-    profile?.fullName ||
-    profile?.name ||
-    firebaseUser?.displayName ||
-    firebaseUser?.email?.split('@')[0] ||
-    'User';
+function normalizeProfile(profile) {
+  const fullName = profile?.fullName || profile?.name || profile?.email?.split('@')[0] || 'User';
   return {
-    uid: profile?.uid || profile?.userId || firebaseUser?.uid || '',
-    userId: profile?.uid || profile?.userId || firebaseUser?.uid || '',
+    uid: profile?.uid || profile?.userId || '',
+    userId: profile?.uid || profile?.userId || '',
     fullName,
     name: fullName,
-    email: profile?.email || firebaseUser?.email || '',
+    email: profile?.email || '',
     role: profile?.role || 'user',
     department: profile?.department || 'Computer Science & Engineering (CSE)',
     createdAt: profile?.createdAt || null,
@@ -25,65 +19,45 @@ function normalizeProfile(profile, firebaseUser) {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [authError, setAuthError] = useState(firebaseInitError || '');
+  const [authError, setAuthError] = useState('');
 
-  useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
-      setLoading(false);
-      return undefined;
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      setLoading(true);
+  const refreshProfile = useCallback(async () => {
+    try {
+      const profile = await fetchCurrentUser();
+      setUserProfile(profile ? normalizeProfile(profile) : null);
       setAuthError('');
-      if (!firebaseUser) {
-        setUser(null);
-        setUserProfile(null);
-        setLoading(false);
-        return;
-      }
-
-      setUser(firebaseUser);
-      try {
-        const profile = await fetchUserProfile(firebaseUser.uid);
-        setUserProfile(normalizeProfile(profile, firebaseUser));
-      } catch (err) {
-        setAuthError(err?.message || 'Unable to load user profile from Firestore.');
-        setUserProfile(normalizeProfile(null, firebaseUser));
-      } finally {
-        setLoading(false);
-      }
-    });
-
-    return () => unsubscribe();
+    } catch (err) {
+      setAuthError(err?.message || 'Unable to load your profile.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const refreshProfile = async () => {
-    if (!user) return;
-    const profile = await fetchUserProfile(user.uid);
-    if (profile) setUserProfile(normalizeProfile(profile, user));
-  };
+  useEffect(() => {
+    refreshProfile();
+    // Login, logout, and expired sessions all announce an 'auth' change.
+    return onDataChange('auth', refreshProfile);
+  }, [refreshProfile]);
 
   const logout = async () => {
     await logoutUser();
-    setUser(null);
     setUserProfile(null);
   };
 
+  const isAuthenticated = Boolean(userProfile);
   const isAdmin = userProfile?.role === 'admin';
-  const isStudent = Boolean(user && userProfile?.role !== 'admin');
+  const isStudent = isAuthenticated && !isAdmin;
 
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: userProfile,
         userProfile,
         loading,
         authError,
-        isAuthenticated: Boolean(user),
+        isAuthenticated,
         isAdmin,
         isStudent,
         logout,

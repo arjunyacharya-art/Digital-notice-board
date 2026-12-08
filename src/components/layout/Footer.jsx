@@ -123,7 +123,7 @@ export default function Footer() {
           <p>
             © {new Date().getFullYear()} Digital Notice Board System • {COLLEGE_INFO.collegeName}
           </p>
-          <p>Built with React, Vite, Tailwind CSS & Firebase</p>
+          <p>Built with React, Vite, Tailwind CSS, Express & SQLite</p>
         </div>
       </div>
     </footer>

@@ -18,7 +18,7 @@ export default function AboutPage() {
     {
       icon: Clock,
       title: 'Instant Real-Time Delivery',
-      desc: 'Notices published by administrators appear immediately across student dashboards via Firestore real-time listeners.',
+      desc: 'Notices published by administrators appear on student dashboards automatically within seconds.',
     },
     {
       icon: Leaf,
@@ -43,7 +43,7 @@ export default function AboutPage() {
     {
       icon: Lock,
       title: 'Role-Based Security',
-      desc: 'Firebase Authentication and Firestore security rules ensure only verified administrators can create, edit, or delete notices.',
+      desc: 'Password-protected accounts and server-side role checks ensure only verified administrators can create, edit, or delete notices.',
     },
   ];
 
@@ -76,7 +76,7 @@ export default function AboutPage() {
       color: 'from-violet-600 to-purple-600',
       points: [
         'Publish, edit, draft, or withdraw notices from a single dashboard.',
-        'Attach PDFs or official documents securely with Firebase Storage.',
+        'Attach PDFs, images, or official documents to any notice.',
         'Control notice visibility windows using publication and expiry dates.',
         'Monitor total published notices, urgent alerts, and student feedback.',
       ],
@@ -87,10 +87,10 @@ export default function AboutPage() {
     'React.js + Vite',
     'JavaScript (ES6+)',
     'Tailwind CSS',
-    'Firebase Authentication',
-    'Cloud Firestore',
-    'Firebase Storage',
-    'Firebase Hosting',
+    'Node.js + Express',
+    'SQLite',
+    'JWT Authentication',
+    'Multer File Uploads',
   ];
 
   return (
