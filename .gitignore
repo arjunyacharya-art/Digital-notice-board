@@ -35,3 +35,6 @@ ui-debug.log
 # Local backend data (SQLite database, login secret, uploaded files)
 server/data/
 server/uploads/
+.vercel
+.env*
+!.env.example

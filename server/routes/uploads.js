@@ -61,7 +61,9 @@ export async function deleteAttachmentIfUnused(url) {
   }
 }
 
-const upload = multer({
+// Only set up disk storage in local mode: multer creates the folder immediately,
+// and Vercel's file system is read-only.
+const upload = USE_BLOB_STORAGE ? null : multer({
   storage: multer.diskStorage({
     destination: UPLOADS_DIR,
     filename: (_req, file, cb) => {
